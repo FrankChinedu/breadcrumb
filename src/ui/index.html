@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="breadcrumb-token" content="__BREADCRUMB_TOKEN__">
+  <title>Breadcrumb</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="/icon.svg" alt="" width="22" height="22"> Breadcrumb</div>
+    <div class="top-right">
+      <button id="notify" class="ghost" type="button" hidden>Turn on pop-ups</button>
+      <span id="live" class="live" title="Live connection to breadcrumb serve">connecting…</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="side" aria-label="Projects">
+      <button id="follow" class="follow on" type="button" title="Show whatever project your editor has open">
+        <span class="dot"></span> Follow my editor
+      </button>
+      <h2>Projects</h2>
+      <ul id="projects"></ul>
+    </nav>
+
+    <main id="main">
+      <section id="empty" class="empty" hidden>
+        <h1>Waiting for your editor</h1>
+        <p>Open a folder in VS Code with the Breadcrumb extension, or pick a project on the left.</p>
+        <p class="muted">From a terminal: <code>breadcrumb add "remember this"</code></p>
+      </section>
+
+      <section id="project" hidden>
+        <div class="title-row">
+          <h1 id="name"></h1>
+          <span id="branch" class="chip branch" hidden></span>
+          <span id="file" class="chip file" hidden></span>
+        </div>
+        <p id="root" class="muted mono"></p>
+
+        <div id="gate" class="gate"></div>
+
+        <div id="firing" class="firing" hidden>
+          <h2 id="firing-title"></h2>
+          <ul id="firing-list"></ul>
+        </div>
+
+        <form id="add" class="add" autocomplete="off">
+          <textarea id="text" rows="2" maxlength="500" placeholder="Note to future you… (Enter to save, Shift+Enter for a new line)" required></textarea>
+          <div class="when">
+            <label class="toggle"><input type="checkbox" id="push"> Block push until done</label>
+            <label>Branch <input id="when-branch" placeholder="any" size="14"></label>
+            <button type="button" id="this-branch" class="ghost small">this branch</button>
+            <label>Pop up on file <input id="when-file" placeholder="e.g. src/db/** or *.sql" size="20"></label>
+            <button type="submit" class="primary">Add note</button>
+          </div>
+          <p id="add-error" class="error" hidden></p>
+        </form>
+
+        <h2 class="group" id="now-title">Right now</h2>
+        <ul id="now" class="notes"></ul>
+        <h2 class="group" id="later-title" hidden>Waiting for another branch or file</h2>
+        <ul id="later" class="notes"></ul>
+        <details id="done-box" hidden>
+          <summary><span id="done-title"></span> <button id="clear" type="button" class="ghost small">Clear done</button></summary>
+          <ul id="done" class="notes"></ul>
+        </details>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

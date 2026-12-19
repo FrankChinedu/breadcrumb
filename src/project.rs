@@ -40,24 +40,26 @@ pub fn locate(path: &Path) -> std::io::Result<Project> {
     Ok(Project { root: start, branch: None })
 }
 
-/// Reads the branch name from `.git/HEAD`.
+/// Resolves the real git directory behind a `.git` entry.
 ///
 /// `.git` is a folder in a normal clone and a file (`gitdir: <path>`) in a
 /// worktree or submodule; both are handled.
-fn read_branch(dot_git: &Path) -> Option<String> {
-    let git_dir = if dot_git.is_file() {
-        let pointer = fs::read_to_string(dot_git).ok()?;
-        let target = pointer.trim().strip_prefix("gitdir:")?.trim();
-        let target = Path::new(target);
-        if target.is_absolute() {
-            target.to_path_buf()
-        } else {
-            dot_git.parent()?.join(target)
-        }
+pub fn git_dir(dot_git: &Path) -> Option<PathBuf> {
+    if dot_git.is_dir() {
+        return Some(dot_git.to_path_buf());
+    }
+    let pointer = fs::read_to_string(dot_git).ok()?;
+    let target = Path::new(pointer.trim().strip_prefix("gitdir:")?.trim());
+    Some(if target.is_absolute() {
+        target.to_path_buf()
     } else {
-        dot_git.to_path_buf()
-    };
-    let head = fs::read_to_string(git_dir.join("HEAD")).ok()?;
+        dot_git.parent()?.join(target)
+    })
+}
+
+/// Reads the branch name from `HEAD`.
+fn read_branch(dot_git: &Path) -> Option<String> {
+    let head = fs::read_to_string(git_dir(dot_git)?.join("HEAD")).ok()?;
     head.trim()
         .strip_prefix("ref: refs/heads/")
         .map(str::to_string)
@@ -66,8 +68,14 @@ fn read_branch(dot_git: &Path) -> Option<String> {
 /// Turns `file` into a path relative to `root`, with `/` separators, so file
 /// triggers written on one OS match on another. `None` if `file` lies outside
 /// the project.
+///
+/// The file doesn't have to exist (an unsaved editor tab, or "what would
+/// fire for db/new.sql?"): the nearest existing parent is canonicalized and
+/// the rest appended, so symlinked folders such as macOS's `/tmp` still line
+/// up with the canonical root. Relative paths are taken from the current
+/// folder.
 pub fn relative_file(root: &Path, file: &Path) -> Option<String> {
-    let file = fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
+    let file = absolute_lenient(file);
     let rel = file.strip_prefix(root).ok()?;
     let parts: Vec<String> = rel
         .components()
@@ -80,6 +88,28 @@ pub fn relative_file(root: &Path, file: &Path) -> Option<String> {
         None
     } else {
         Some(parts.join("/"))
+    }
+}
+
+fn absolute_lenient(path: &Path) -> PathBuf {
+    let path = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().map(|d| d.join(path)).unwrap_or_else(|_| path.to_path_buf())
+    };
+    let mut tail = Vec::new();
+    let mut cur = path.as_path();
+    loop {
+        if let Ok(real) = fs::canonicalize(cur) {
+            return tail.iter().rev().fold(real, |acc, part| acc.join(part));
+        }
+        match (cur.parent(), cur.file_name()) {
+            (Some(parent), Some(name)) => {
+                tail.push(name.to_os_string());
+                cur = parent;
+            }
+            _ => return path,
+        }
     }
 }
 
@@ -146,6 +176,8 @@ mod tests {
         fs::write(root.join("a/b/c.txt"), "").unwrap();
         assert_eq!(relative_file(&root, &root.join("a/b/c.txt")).as_deref(), Some("a/b/c.txt"));
         assert_eq!(relative_file(&root, &root), None);
+        // Not on disk yet, and reached through the non-canonical temp path.
+        assert_eq!(relative_file(&root, &tmp.path().join("a/new/x.sql")).as_deref(), Some("a/new/x.sql"));
         assert_eq!(relative_file(&root.join("a"), &root.join("x")), None);
     }
 }

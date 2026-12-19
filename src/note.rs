@@ -21,6 +21,11 @@ pub struct Note {
     pub done: Option<u64>,
     #[serde(default)]
     pub when: When,
+    /// Who added it when it wasn't you at the keyboard, e.g. the AI agent
+    /// that called the MCP tool. Shown on the board so you know where a
+    /// note came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 /// The conditions attached to a note. All optional; a note with none shows
@@ -224,7 +229,7 @@ mod tests {
     use super::*;
 
     fn note(when: When) -> Note {
-        Note { id: 1, text: "x".into(), created: 0, done: None, when }
+        Note { id: 1, text: "x".into(), created: 0, done: None, when, source: None }
     }
 
     #[test]

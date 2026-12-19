@@ -18,6 +18,7 @@ pub struct NewNote {
     pub branch: Option<String>,
     pub file: Option<String>,
     pub before_push: bool,
+    pub source: Option<String>,
 }
 
 pub fn add(store: &Store, root: &Path, new: NewNote) -> Result<Note, String> {
@@ -28,7 +29,7 @@ pub fn add(store: &Store, root: &Path, new: NewNote) -> Result<Note, String> {
         before_push: new.before_push,
     };
     store.update(root, |p| {
-        let note = Note { id: p.next_id, text, created: now(), done: None, when };
+        let note = Note { id: p.next_id, text, created: now(), done: None, when, source: new.source };
         p.next_id += 1;
         p.notes.push(note.clone());
         Ok(note)

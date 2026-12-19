@@ -265,7 +265,7 @@ mod tests {
             .update(root, |p| {
                 let id = p.next_id;
                 p.next_id += 1;
-                p.notes.push(Note { id, text: text.into(), created: now(), done: None, when: When::default() });
+                p.notes.push(Note { id, text: text.into(), created: now(), done: None, when: When::default(), source: None });
                 Ok(id)
             })
             .unwrap()

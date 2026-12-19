@@ -67,7 +67,11 @@ impl Note {
     /// These are the notes that "pop up".
     pub fn fires_for_file(&self, file: &str) -> bool {
         self.is_open()
-            && self.when.file.as_deref().is_some_and(|pat| glob_match(pat, file))
+            && self
+                .when
+                .file
+                .as_deref()
+                .is_some_and(|pat| glob_match(pat, file))
     }
 
     /// True when the note belongs in view for this context: open, on the
@@ -101,7 +105,9 @@ pub fn validate_text(text: &str) -> Result<String, String> {
     }
     let len = clean.chars().count();
     if len > MAX_TEXT {
-        return Err(format!("a note can be at most {MAX_TEXT} characters (this one is {len})"));
+        return Err(format!(
+            "a note can be at most {MAX_TEXT} characters (this one is {len})"
+        ));
     }
     Ok(clean)
 }
@@ -109,7 +115,11 @@ pub fn validate_text(text: &str) -> Result<String, String> {
 /// Cleans up a branch or file pattern. Empty means "no condition".
 pub fn clean_pattern(p: Option<&str>) -> Option<String> {
     let p = p?.trim().trim_start_matches("./").replace('\\', "/");
-    if p.is_empty() { None } else { Some(p) }
+    if p.is_empty() {
+        None
+    } else {
+        Some(p)
+    }
 }
 
 /// Glob matching for branches and paths.
@@ -229,7 +239,14 @@ mod tests {
     use super::*;
 
     fn note(when: When) -> Note {
-        Note { id: 1, text: "x".into(), created: 0, done: None, when, source: None }
+        Note {
+            id: 1,
+            text: "x".into(),
+            created: 0,
+            done: None,
+            when,
+            source: None,
+        }
     }
 
     #[test]
@@ -266,7 +283,10 @@ mod tests {
 
     #[test]
     fn branch_condition() {
-        let n = note(When { branch: Some("release/*".into()), ..Default::default() });
+        let n = note(When {
+            branch: Some("release/*".into()),
+            ..Default::default()
+        });
         assert!(n.on_branch(Some("release/2.0")));
         assert!(!n.on_branch(Some("main")));
         assert!(!n.on_branch(None));
@@ -275,10 +295,16 @@ mod tests {
 
     #[test]
     fn relevance_and_firing() {
-        let file_note = note(When { file: Some("src/db/**".into()), ..Default::default() });
+        let file_note = note(When {
+            file: Some("src/db/**".into()),
+            ..Default::default()
+        });
         assert!(file_note.fires_for_file("src/db/pool.rs"));
         assert!(!file_note.fires_for_file("src/api.rs"));
-        let ctx = Context { branch: None, file: Some("src/db/pool.rs") };
+        let ctx = Context {
+            branch: None,
+            file: Some("src/db/pool.rs"),
+        };
         assert!(file_note.relevant(&ctx));
         assert!(!file_note.relevant(&Context::default()));
 
@@ -289,7 +315,11 @@ mod tests {
 
     #[test]
     fn push_gate_respects_branch() {
-        let n = note(When { branch: Some("main".into()), before_push: true, ..Default::default() });
+        let n = note(When {
+            branch: Some("main".into()),
+            before_push: true,
+            ..Default::default()
+        });
         assert!(n.blocks_push(Some("main")));
         assert!(!n.blocks_push(Some("dev")));
         let plain = note(When::default());
@@ -306,7 +336,10 @@ mod tests {
 
     #[test]
     fn pattern_cleanup() {
-        assert_eq!(clean_pattern(Some(" ./src\\db ")).as_deref(), Some("src/db"));
+        assert_eq!(
+            clean_pattern(Some(" ./src\\db ")).as_deref(),
+            Some("src/db")
+        );
         assert_eq!(clean_pattern(Some("  ")), None);
         assert_eq!(clean_pattern(None), None);
     }

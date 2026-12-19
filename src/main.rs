@@ -5,15 +5,19 @@ use std::io::{self, IsTerminal, Read};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use breadcrumb::hook;
 use breadcrumb::note::Note;
 use breadcrumb::ops::{self, NewNote, NoteView};
 use breadcrumb::project::{self, Project};
 use breadcrumb::store::Store;
-use breadcrumb::hook;
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "breadcrumb", version, about = "Notes for your future self that show up when they matter.")]
+#[command(
+    name = "breadcrumb",
+    version,
+    about = "Notes for your future self that show up when they matter."
+)]
 struct Cli {
     /// Project folder (default: the current folder). Any folder inside a
     /// repository means that repository.
@@ -110,7 +114,10 @@ enum HookAction {
 }
 
 fn breadcrumb_port() -> u16 {
-    std::env::var("BREADCRUMB_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(7713)
+    std::env::var("BREADCRUMB_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(7713)
 }
 
 fn main() -> ExitCode {
@@ -130,33 +137,67 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
     let locate = || project::locate(&here).map_err(|e| format!("{}: {e}", here.display()));
     let style = Style::detect();
 
-    match cli.command.unwrap_or(Cmd::List { all: false, file: None, json: false }) {
-        Cmd::Add { text, push, branch, this_branch, file } => {
+    match cli.command.unwrap_or(Cmd::List {
+        all: false,
+        file: None,
+        json: false,
+    }) {
+        Cmd::Add {
+            text,
+            push,
+            branch,
+            this_branch,
+            file,
+        } => {
             let p = locate()?;
             let branch = if this_branch {
-                Some(p.branch.clone().ok_or("you're not on a branch (detached HEAD or not a git repo)")?)
+                Some(
+                    p.branch
+                        .clone()
+                        .ok_or("you're not on a branch (detached HEAD or not a git repo)")?,
+                )
             } else {
                 branch
             };
-            let note = ops::add(&store, &p.root, NewNote { text: text.join(" "), branch, file, before_push: push, source: None })?;
+            let note = ops::add(
+                &store,
+                &p.root,
+                NewNote {
+                    text: text.join(" "),
+                    branch,
+                    file,
+                    before_push: push,
+                    source: None,
+                },
+            )?;
             println!("{} #{} {}", style.green("added"), note.id, note.text);
             let when = ops::describe_when(&note.when);
             if !when.is_empty() {
                 println!("      {}", style.dim(&format!("[{when}]")));
             }
-            if push && project::git_dir(&p.root.join(".git")).is_some() && !hook::is_installed(&p.root) {
+            if push
+                && project::git_dir(&p.root.join(".git")).is_some()
+                && !hook::is_installed(&p.root)
+            {
                 println!(
                     "      {}",
-                    style.yellow("tip: run `breadcrumb hook install` so git enforces this before pushing")
+                    style.yellow(
+                        "tip: run `breadcrumb hook install` so git enforces this before pushing"
+                    )
                 );
             }
         }
         Cmd::List { all, file, json } => {
             let p = locate()?;
-            let rel = file.as_deref().and_then(|f| project::relative_file(&p.root, f));
+            let rel = file
+                .as_deref()
+                .and_then(|f| project::relative_file(&p.root, f));
             let view = ops::view(&store, &p, rel.as_deref())?;
             if json {
-                println!("{}", serde_json::to_string_pretty(&view).map_err(|e| e.to_string())?);
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&view).map_err(|e| e.to_string())?
+                );
             } else {
                 print_view(&view, all, &style);
             }
@@ -198,7 +239,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
         }
         Cmd::Mcp => {
             let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
-            breadcrumb::mcp::serve_stdio(store, cli.path.unwrap_or(cwd)).map_err(|e| e.to_string())?;
+            breadcrumb::mcp::serve_stdio(store, cli.path.unwrap_or(cwd))
+                .map_err(|e| e.to_string())?;
         }
         Cmd::Hook { action } => {
             let p = locate()?;
@@ -235,7 +277,11 @@ fn check_push(store: &Store, p: &Project, style: &Style) -> Result<ExitCode, Str
     if blockers.is_empty() {
         return Ok(ExitCode::SUCCESS);
     }
-    let what = if branches.is_empty() { p.branch.clone().unwrap_or_default() } else { branches.join(", ") };
+    let what = if branches.is_empty() {
+        p.branch.clone().unwrap_or_default()
+    } else {
+        branches.join(", ")
+    };
     eprintln!(
         "{} {} still open before pushing {}:",
         style.yellow("breadcrumb:"),
@@ -250,7 +296,9 @@ fn check_push(store: &Store, p: &Project, style: &Style) -> Result<ExitCode, Str
     }
     eprintln!(
         "{}",
-        style.dim("Tick them off with `breadcrumb done <id>`, or skip once with `git push --no-verify`.")
+        style.dim(
+            "Tick them off with `breadcrumb done <id>`, or skip once with `git push --no-verify`."
+        )
     );
     Ok(ExitCode::FAILURE)
 }
@@ -264,7 +312,11 @@ fn ask_tty(question: &str) -> bool {
     #[cfg(unix)]
     {
         use std::io::{BufRead, BufReader, Write};
-        let Ok(tty) = std::fs::OpenOptions::new().read(true).write(true).open("/dev/tty") else {
+        let Ok(tty) = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open("/dev/tty")
+        else {
             return false;
         };
         let mut out = &tty;
@@ -292,9 +344,16 @@ fn print_view(view: &ops::View, all: bool, style: &Style) {
     header.push(format!("{} open", view.open));
     println!("{}", header.join(" · "));
 
-    let shown: Vec<&NoteView> = view.notes.iter().filter(|v| all || v.note.is_open()).collect();
+    let shown: Vec<&NoteView> = view
+        .notes
+        .iter()
+        .filter(|v| all || v.note.is_open())
+        .collect();
     if shown.is_empty() {
-        println!("  {}", style.dim("nothing to remember. Add one: breadcrumb add \"…\""));
+        println!(
+            "  {}",
+            style.dim("nothing to remember. Add one: breadcrumb add \"…\"")
+        );
         return;
     }
     for v in shown {
@@ -313,13 +372,21 @@ fn line_for(v: &NoteView, style: &Style) -> String {
     } else {
         style.dim("○")
     };
-    let text = if n.is_open() && v.relevant { n.text.clone() } else { style.dim(&n.text) };
+    let text = if n.is_open() && v.relevant {
+        n.text.clone()
+    } else {
+        style.dim(&n.text)
+    };
     let mut line = format!("{mark} {} {text}", style.dim(&format!("#{:<3}", n.id)));
     let when = ops::describe_when(&n.when);
     if !when.is_empty() {
         let tag = format!("[{when}]");
         line.push(' ');
-        line.push_str(&if v.blocks_push { style.yellow(&tag) } else { style.dim(&tag) });
+        line.push_str(&if v.blocks_push {
+            style.yellow(&tag)
+        } else {
+            style.dim(&tag)
+        });
     }
     line
 }
@@ -336,12 +403,28 @@ impl Style {
         Style(io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none())
     }
     fn paint(&self, code: &str, s: &str) -> String {
-        if self.0 { format!("\x1b[{code}m{s}\x1b[0m") } else { s.to_string() }
+        if self.0 {
+            format!("\x1b[{code}m{s}\x1b[0m")
+        } else {
+            s.to_string()
+        }
     }
-    fn bold(&self, s: &str) -> String { self.paint("1", s) }
-    fn dim(&self, s: &str) -> String { self.paint("2", s) }
-    fn red(&self, s: &str) -> String { self.paint("31", s) }
-    fn green(&self, s: &str) -> String { self.paint("32", s) }
-    fn yellow(&self, s: &str) -> String { self.paint("33", s) }
-    fn cyan(&self, s: &str) -> String { self.paint("36", s) }
+    fn bold(&self, s: &str) -> String {
+        self.paint("1", s)
+    }
+    fn dim(&self, s: &str) -> String {
+        self.paint("2", s)
+    }
+    fn red(&self, s: &str) -> String {
+        self.paint("31", s)
+    }
+    fn green(&self, s: &str) -> String {
+        self.paint("32", s)
+    }
+    fn yellow(&self, s: &str) -> String {
+        self.paint("33", s)
+    }
+    fn cyan(&self, s: &str) -> String {
+        self.paint("36", s)
+    }
 }

@@ -29,7 +29,14 @@ pub fn add(store: &Store, root: &Path, new: NewNote) -> Result<Note, String> {
         before_push: new.before_push,
     };
     store.update(root, |p| {
-        let note = Note { id: p.next_id, text, created: now(), done: None, when, source: new.source };
+        let note = Note {
+            id: p.next_id,
+            text,
+            created: now(),
+            done: None,
+            when,
+            source: new.source,
+        };
         p.next_id += 1;
         p.notes.push(note.clone());
         Ok(note)
@@ -40,7 +47,11 @@ pub fn add(store: &Store, root: &Path, new: NewNote) -> Result<Note, String> {
 pub fn set_done(store: &Store, root: &Path, id: u64, done: bool) -> Result<Note, String> {
     store.update(root, |p| {
         let note = p.get_mut(id).ok_or_else(|| no_such(id))?;
-        note.done = if done { Some(note.done.unwrap_or_else(now)) } else { None };
+        note.done = if done {
+            Some(note.done.unwrap_or_else(now))
+        } else {
+            None
+        };
         Ok(note.clone())
     })
 }
@@ -56,7 +67,11 @@ pub fn edit(store: &Store, root: &Path, id: u64, text: &str) -> Result<Note, Str
 
 pub fn remove(store: &Store, root: &Path, id: u64) -> Result<Note, String> {
     store.update(root, |p| {
-        let pos = p.notes.iter().position(|n| n.id == id).ok_or_else(|| no_such(id))?;
+        let pos = p
+            .notes
+            .iter()
+            .position(|n| n.id == id)
+            .ok_or_else(|| no_such(id))?;
         Ok(p.notes.remove(pos))
     })
 }
@@ -100,7 +115,10 @@ pub struct View {
 
 pub fn view(store: &Store, project: &Project, file: Option<&str>) -> Result<View, String> {
     let stored = store.load(&project.root).map_err(|e| e.to_string())?;
-    let ctx = Context { branch: project.branch.as_deref(), file };
+    let ctx = Context {
+        branch: project.branch.as_deref(),
+        file,
+    };
     let mut notes: Vec<NoteView> = stored
         .notes
         .into_iter()
@@ -114,7 +132,12 @@ pub fn view(store: &Store, project: &Project, file: Option<&str>) -> Result<View
     // Firing first, then relevant, then other open notes, then done; newest
     // first inside each group.
     notes.sort_by_key(|v| {
-        (!v.fires, !v.relevant, !v.note.is_open(), std::cmp::Reverse(v.note.id))
+        (
+            !v.fires,
+            !v.relevant,
+            !v.note.is_open(),
+            std::cmp::Reverse(v.note.id),
+        )
     });
     Ok(View {
         root: project.root.to_string_lossy().into_owned(),
@@ -127,9 +150,17 @@ pub fn view(store: &Store, project: &Project, file: Option<&str>) -> Result<View
 }
 
 /// Open "before push" notes that apply to `branch`.
-pub fn push_blockers(store: &Store, root: &Path, branch: Option<&str>) -> Result<Vec<Note>, String> {
+pub fn push_blockers(
+    store: &Store,
+    root: &Path,
+    branch: Option<&str>,
+) -> Result<Vec<Note>, String> {
     let stored = store.load(root).map_err(|e| e.to_string())?;
-    Ok(stored.notes.into_iter().filter(|n| n.blocks_push(branch)).collect())
+    Ok(stored
+        .notes
+        .into_iter()
+        .filter(|n| n.blocks_push(branch))
+        .collect())
 }
 
 pub fn project_name(root: &Path) -> String {
@@ -162,19 +193,33 @@ mod tests {
     fn setup(tag: &str) -> (TempDir, Store, Project) {
         let tmp = TempDir::new(tag);
         let store = Store::open(tmp.path().join("home")).unwrap();
-        let project = Project { root: PathBuf::from("/work/shop"), branch: Some("feature/pay".into()) };
+        let project = Project {
+            root: PathBuf::from("/work/shop"),
+            branch: Some("feature/pay".into()),
+        };
         (tmp, store, project)
     }
 
     fn new(text: &str) -> NewNote {
-        NewNote { text: text.into(), ..Default::default() }
+        NewNote {
+            text: text.into(),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn add_validates_and_cleans() {
         let (_t, store, p) = setup("ops-add");
         assert!(add(&store, &p.root, new("  ")).is_err());
-        let n = add(&store, &p.root, NewNote { file: Some("./src\\db.rs".into()), ..new(" hi ") }).unwrap();
+        let n = add(
+            &store,
+            &p.root,
+            NewNote {
+                file: Some("./src\\db.rs".into()),
+                ..new(" hi ")
+            },
+        )
+        .unwrap();
         assert_eq!(n.text, "hi");
         assert_eq!(n.when.file.as_deref(), Some("src/db.rs"));
     }
@@ -187,7 +232,10 @@ mod tests {
         assert!(first.is_some());
         // Ticking twice keeps the original time.
         assert_eq!(set_done(&store, &p.root, n.id, true).unwrap().done, first);
-        assert!(set_done(&store, &p.root, n.id, false).unwrap().done.is_none());
+        assert!(set_done(&store, &p.root, n.id, false)
+            .unwrap()
+            .done
+            .is_none());
         assert_eq!(edit(&store, &p.root, n.id, "b").unwrap().text, "b");
         assert!(edit(&store, &p.root, 99, "b").unwrap_err().contains("#99"));
         remove(&store, &p.root, n.id).unwrap();
@@ -208,9 +256,33 @@ mod tests {
     fn view_orders_firing_first_and_flags() {
         let (_t, store, p) = setup("ops-view");
         add(&store, &p.root, new("general")).unwrap();
-        add(&store, &p.root, NewNote { file: Some("src/db/**".into()), ..new("db") }).unwrap();
-        add(&store, &p.root, NewNote { branch: Some("main".into()), ..new("main only") }).unwrap();
-        add(&store, &p.root, NewNote { before_push: true, ..new("push") }).unwrap();
+        add(
+            &store,
+            &p.root,
+            NewNote {
+                file: Some("src/db/**".into()),
+                ..new("db")
+            },
+        )
+        .unwrap();
+        add(
+            &store,
+            &p.root,
+            NewNote {
+                branch: Some("main".into()),
+                ..new("main only")
+            },
+        )
+        .unwrap();
+        add(
+            &store,
+            &p.root,
+            NewNote {
+                before_push: true,
+                ..new("push")
+            },
+        )
+        .unwrap();
 
         let v = view(&store, &p, Some("src/db/pool.rs")).unwrap();
         assert_eq!(v.name, "shop");
@@ -219,15 +291,44 @@ mod tests {
         assert!(v.notes[0].fires);
         let main_only = v.notes.iter().find(|n| n.note.text == "main only").unwrap();
         assert!(!main_only.relevant);
-        assert!(v.notes.iter().find(|n| n.note.text == "push").unwrap().blocks_push);
+        assert!(
+            v.notes
+                .iter()
+                .find(|n| n.note.text == "push")
+                .unwrap()
+                .blocks_push
+        );
     }
 
     #[test]
     fn push_blockers_by_branch() {
         let (_t, store, p) = setup("ops-push");
-        add(&store, &p.root, NewNote { before_push: true, ..new("any branch") }).unwrap();
-        add(&store, &p.root, NewNote { before_push: true, branch: Some("main".into()), ..new("main") }).unwrap();
-        assert_eq!(push_blockers(&store, &p.root, Some("main")).unwrap().len(), 2);
-        assert_eq!(push_blockers(&store, &p.root, Some("dev")).unwrap().len(), 1);
+        add(
+            &store,
+            &p.root,
+            NewNote {
+                before_push: true,
+                ..new("any branch")
+            },
+        )
+        .unwrap();
+        add(
+            &store,
+            &p.root,
+            NewNote {
+                before_push: true,
+                branch: Some("main".into()),
+                ..new("main")
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            push_blockers(&store, &p.root, Some("main")).unwrap().len(),
+            2
+        );
+        assert_eq!(
+            push_blockers(&store, &p.root, Some("dev")).unwrap().len(),
+            1
+        );
     }
 }

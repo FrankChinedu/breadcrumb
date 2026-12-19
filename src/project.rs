@@ -37,7 +37,10 @@ pub fn locate(path: &Path) -> std::io::Result<Project> {
             });
         }
     }
-    Ok(Project { root: start, branch: None })
+    Ok(Project {
+        root: start,
+        branch: None,
+    })
 }
 
 /// Resolves the real git directory behind a `.git` entry.
@@ -95,7 +98,9 @@ fn absolute_lenient(path: &Path) -> PathBuf {
     let path = if path.is_absolute() {
         path.to_path_buf()
     } else {
-        std::env::current_dir().map(|d| d.join(path)).unwrap_or_else(|_| path.to_path_buf())
+        std::env::current_dir()
+            .map(|d| d.join(path))
+            .unwrap_or_else(|_| path.to_path_buf())
     };
     let mut tail = Vec::new();
     let mut cur = path.as_path();
@@ -130,7 +135,11 @@ mod tests {
     fn finds_repo_root_from_nested_file_and_reads_branch() {
         let tmp = TempDir::new("proj-git");
         fs::create_dir_all(tmp.path().join(".git")).unwrap();
-        fs::write(tmp.path().join(".git/HEAD"), "ref: refs/heads/feature/login\n").unwrap();
+        fs::write(
+            tmp.path().join(".git/HEAD"),
+            "ref: refs/heads/feature/login\n",
+        )
+        .unwrap();
         fs::create_dir_all(tmp.path().join("src/deep")).unwrap();
         fs::write(tmp.path().join("src/deep/a.rs"), "").unwrap();
 
@@ -174,10 +183,16 @@ mod tests {
         let root = fs::canonicalize(tmp.path()).unwrap();
         fs::create_dir_all(root.join("a/b")).unwrap();
         fs::write(root.join("a/b/c.txt"), "").unwrap();
-        assert_eq!(relative_file(&root, &root.join("a/b/c.txt")).as_deref(), Some("a/b/c.txt"));
+        assert_eq!(
+            relative_file(&root, &root.join("a/b/c.txt")).as_deref(),
+            Some("a/b/c.txt")
+        );
         assert_eq!(relative_file(&root, &root), None);
         // Not on disk yet, and reached through the non-canonical temp path.
-        assert_eq!(relative_file(&root, &tmp.path().join("a/new/x.sql")).as_deref(), Some("a/new/x.sql"));
+        assert_eq!(
+            relative_file(&root, &tmp.path().join("a/new/x.sql")).as_deref(),
+            Some("a/new/x.sql")
+        );
         assert_eq!(relative_file(&root.join("a"), &root.join("x")), None);
     }
 }

@@ -44,7 +44,11 @@ pub struct Mcp {
 
 impl Mcp {
     pub fn new(store: Store, default_path: PathBuf) -> Mcp {
-        Mcp { store, default_path, client: None }
+        Mcp {
+            store,
+            default_path,
+            client: None,
+        }
     }
 
     /// Handles one incoming message. Returns the reply, or `None` for
@@ -77,8 +81,14 @@ impl Mcp {
             .pointer("/clientInfo/name")
             .and_then(Value::as_str)
             .map(|s| s.chars().take(40).collect());
-        let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or("");
-        let version = VERSIONS.iter().find(|v| **v == asked).unwrap_or(&VERSIONS[0]);
+        let asked = params
+            .get("protocolVersion")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let version = VERSIONS
+            .iter()
+            .find(|v| **v == asked)
+            .unwrap_or(&VERSIONS[0]);
         json!({
             "protocolVersion": version,
             "capabilities": { "tools": {} },
@@ -124,7 +134,10 @@ impl Mcp {
 
     fn list_notes(&self, args: &Value) -> Result<(String, Value), String> {
         let p = self.project(args)?;
-        let include_done = args.get("include_done").and_then(Value::as_bool).unwrap_or(false);
+        let include_done = args
+            .get("include_done")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let rel = str_arg(args, "file").and_then(|f| {
             let f = PathBuf::from(f);
             let abs = if f.is_absolute() { f } else { p.root.join(f) };
@@ -155,7 +168,11 @@ impl Mcp {
             if !when.is_empty() {
                 flags.push(when);
             }
-            let flags = if flags.is_empty() { String::new() } else { format!(" [{}]", flags.join("; ")) };
+            let flags = if flags.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", flags.join("; "))
+            };
             text.push_str(&format!("\n#{} {}{}", v.note.id, v.note.text, flags));
         }
         Ok((text, json!(view)))
@@ -171,7 +188,10 @@ impl Mcp {
                 text,
                 branch: str_arg(args, "branch"),
                 file: str_arg(args, "file"),
-                before_push: args.get("before_push").and_then(Value::as_bool).unwrap_or(false),
+                before_push: args
+                    .get("before_push")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
                 source: Some(self.client.clone().unwrap_or_else(|| "AI agent".into())),
             },
         )?;
@@ -184,10 +204,16 @@ impl Mcp {
 
     fn set_done(&self, args: &Value, done: bool) -> Result<(String, Value), String> {
         let p = self.project(args)?;
-        let id = args.get("id").and_then(Value::as_u64).ok_or("needs a numeric 'id'")?;
+        let id = args
+            .get("id")
+            .and_then(Value::as_u64)
+            .ok_or("needs a numeric 'id'")?;
         let note = ops::set_done(&self.store, &p.root, id, done)?;
         let verb = if done { "Completed" } else { "Reopened" };
-        Ok((format!("{verb} note #{}: {}", note.id, note.text), json!(note)))
+        Ok((
+            format!("{verb} note #{}: {}", note.id, note.text),
+            json!(note),
+        ))
     }
 
     fn check_before_push(&self, args: &Value) -> Result<(String, Value), String> {
@@ -209,12 +235,19 @@ impl Mcp {
             t.push_str("\nDo them (then complete_note), or ask the developer.");
             t
         };
-        Ok((text, json!({ "clear": blockers.is_empty(), "branch": branch, "blockers": blockers })))
+        Ok((
+            text,
+            json!({ "clear": blockers.is_empty(), "branch": branch, "blockers": blockers }),
+        ))
     }
 }
 
 fn str_arg(args: &Value, key: &str) -> Option<String> {
-    args.get(key).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(String::from)
+    args.get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
 }
 
 fn error(id: Value, code: i64, message: &str) -> Value {
@@ -300,7 +333,11 @@ pub fn serve_stdio(store: Store, default_path: PathBuf) -> io::Result<()> {
         }
         let reply = match serde_json::from_str::<Value>(&line) {
             Ok(msg) if msg.is_object() => mcp.handle(&msg),
-            Ok(_) => Some(error(Value::Null, -32600, "invalid request: expected an object")),
+            Ok(_) => Some(error(
+                Value::Null,
+                -32600,
+                "invalid request: expected an object",
+            )),
             Err(e) => Some(error(Value::Null, -32700, &format!("parse error: {e}"))),
         };
         if let Some(reply) = reply {
@@ -337,11 +374,16 @@ mod tests {
     fn initialize_negotiates_version_and_records_client() {
         let (_t, mut m) = setup("mcp-init");
         let r = m
-            .handle(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
-                "protocolVersion":"2025-03-26","clientInfo":{"name":"claude-code","version":"1"}}}))
+            .handle(
+                &json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+                "protocolVersion":"2025-03-26","clientInfo":{"name":"claude-code","version":"1"}}}),
+            )
             .unwrap();
         assert_eq!(r["result"]["protocolVersion"], "2025-03-26");
-        assert!(r["result"]["instructions"].as_str().unwrap().contains("check_before_push"));
+        assert!(r["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .contains("check_before_push"));
         let r = m
             .handle(&json!({"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}))
             .unwrap();
@@ -351,8 +393,12 @@ mod tests {
     #[test]
     fn notifications_get_no_reply_and_unknown_methods_error() {
         let (_t, mut m) = setup("mcp-proto");
-        assert!(m.handle(&json!({"jsonrpc":"2.0","method":"notifications/initialized"})).is_none());
-        let r = m.handle(&json!({"jsonrpc":"2.0","id":"a","method":"nope"})).unwrap();
+        assert!(m
+            .handle(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
+            .is_none());
+        let r = m
+            .handle(&json!({"jsonrpc":"2.0","id":"a","method":"nope"}))
+            .unwrap();
         assert_eq!(r["error"]["code"], -32601);
         assert_eq!(r["id"], "a");
         let r = m.handle(&json!({"jsonrpc":"2.0","id":3})).unwrap();
@@ -362,7 +408,9 @@ mod tests {
     #[test]
     fn tools_list_has_schemas() {
         let (_t, mut m) = setup("mcp-list");
-        let r = m.handle(&json!({"jsonrpc":"2.0","id":1,"method":"tools/list"})).unwrap();
+        let r = m
+            .handle(&json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}))
+            .unwrap();
         let tools = r["result"]["tools"].as_array().unwrap();
         assert_eq!(tools.len(), 5);
         assert!(tools.iter().all(|t| t["inputSchema"]["type"] == "object"));
@@ -373,19 +421,33 @@ mod tests {
         let (_t, mut m) = setup("mcp-flow");
         m.handle(&json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"claude-code"}}}));
 
-        let r = call(&mut m, "add_note", json!({"text":"drop the debug route","before_push":true}));
+        let r = call(
+            &mut m,
+            "add_note",
+            json!({"text":"drop the debug route","before_push":true}),
+        );
         assert_eq!(r["isError"], false);
         assert_eq!(r["structuredContent"]["source"], "claude-code");
-        assert!(r["content"][0]["text"].as_str().unwrap().contains("push gate isn't installed"));
+        assert!(r["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("push gate isn't installed"));
 
-        call(&mut m, "add_note", json!({"text":"migrations need a down step","file":"*.sql"}));
+        call(
+            &mut m,
+            "add_note",
+            json!({"text":"migrations need a down step","file":"*.sql"}),
+        );
         let r = call(&mut m, "list_notes", json!({"file":"db/001.sql"}));
         let text = r["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("APPLIES TO THIS FILE"), "{text}");
 
         let r = call(&mut m, "check_before_push", json!({}));
         assert_eq!(r["structuredContent"]["clear"], false);
-        assert!(r["content"][0]["text"].as_str().unwrap().starts_with("Do not push main"));
+        assert!(r["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("Do not push main"));
 
         call(&mut m, "complete_note", json!({"id":1}));
         let r = call(&mut m, "check_before_push", json!({}));

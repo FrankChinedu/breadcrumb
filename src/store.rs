@@ -67,7 +67,12 @@ impl Store {
         let home = match std::env::var_os("BREADCRUMB_HOME") {
             Some(h) if !h.is_empty() => PathBuf::from(h),
             _ => user_home()
-                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "can't find your home folder; set BREADCRUMB_HOME"))?
+                .ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::NotFound,
+                        "can't find your home folder; set BREADCRUMB_HOME",
+                    )
+                })?
                 .join(".breadcrumb"),
         };
         Store::open(home)
@@ -91,7 +96,8 @@ impl Store {
     /// long or odd, becomes a safe file name.
     fn file_for(&self, root: &Path) -> PathBuf {
         let key = root.to_string_lossy();
-        self.projects_dir().join(format!("{:016x}.json", fnv1a(key.as_bytes())))
+        self.projects_dir()
+            .join(format!("{:016x}.json", fnv1a(key.as_bytes())))
     }
 
     /// Reads a project's notes. A project with no file has no notes.
@@ -140,7 +146,11 @@ impl Store {
                 }
             }
         }
-        out.sort_by(|a, b| b.open_count().cmp(&a.open_count()).then(a.root.cmp(&b.root)));
+        out.sort_by(|a, b| {
+            b.open_count()
+                .cmp(&a.open_count())
+                .then(a.root.cmp(&b.root))
+        });
         Ok(out)
     }
 
@@ -221,7 +231,10 @@ fn acquire(path: &Path) -> io::Result<Lock> {
                     continue;
                 }
                 if SystemTime::now() > deadline {
-                    return Err(io::Error::new(io::ErrorKind::TimedOut, "another process is holding it"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::TimedOut,
+                        "another process is holding it",
+                    ));
                 }
                 thread::sleep(Duration::from_millis(5));
             }
@@ -232,7 +245,10 @@ fn acquire(path: &Path) -> io::Result<Lock> {
 
 /// Current time in Unix seconds.
 pub fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 /// FNV-1a: a tiny, stable hash. std's hasher is randomly seeded per process,
@@ -265,7 +281,14 @@ mod tests {
             .update(root, |p| {
                 let id = p.next_id;
                 p.next_id += 1;
-                p.notes.push(Note { id, text: text.into(), created: now(), done: None, when: When::default(), source: None });
+                p.notes.push(Note {
+                    id,
+                    text: text.into(),
+                    created: now(),
+                    done: None,
+                    when: When::default(),
+                    source: None,
+                });
                 Ok(id)
             })
             .unwrap()
@@ -278,10 +301,22 @@ mod tests {
         let root = Path::new("/projects/a");
         assert_eq!(add(&store, root, "one"), 1);
         assert_eq!(add(&store, root, "two"), 2);
-        store.update(root, |p| { p.notes.retain(|n| n.id != 2); Ok(()) }).unwrap();
+        store
+            .update(root, |p| {
+                p.notes.retain(|n| n.id != 2);
+                Ok(())
+            })
+            .unwrap();
         assert_eq!(add(&store, root, "three"), 3);
         let loaded = store.load(root).unwrap();
-        assert_eq!(loaded.notes.iter().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["one", "three"]);
+        assert_eq!(
+            loaded
+                .notes
+                .iter()
+                .map(|n| n.text.as_str())
+                .collect::<Vec<_>>(),
+            ["one", "three"]
+        );
         assert_eq!(loaded.root, "/projects/a");
     }
 
@@ -299,7 +334,10 @@ mod tests {
         let store = Store::open(tmp.path()).unwrap();
         let root = Path::new("/p");
         add(&store, root, "keep");
-        let r: Result<(), String> = store.update(root, |p| { p.notes.clear(); Err("nope".into()) });
+        let r: Result<(), String> = store.update(root, |p| {
+            p.notes.clear();
+            Err("nope".into())
+        });
         assert!(r.is_err());
         assert_eq!(store.load(root).unwrap().notes.len(), 1);
     }
@@ -319,7 +357,10 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().contains("corrupt"))
             .collect();
         assert_eq!(kept.len(), 1);
-        assert_eq!(fs::read_to_string(kept[0].path()).unwrap(), "{ this is not json");
+        assert_eq!(
+            fs::read_to_string(kept[0].path()).unwrap(),
+            "{ this is not json"
+        );
     }
 
     #[test]
@@ -356,7 +397,12 @@ mod tests {
         let lock = store.file_for(root).with_extension("lock");
         fs::write(&lock, "").unwrap();
         let old = SystemTime::now() - Duration::from_secs(60);
-        File::options().write(true).open(&lock).unwrap().set_modified(old).unwrap();
+        File::options()
+            .write(true)
+            .open(&lock)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
         assert_eq!(add(&store, root, "after crash"), 1);
     }
 

@@ -24,7 +24,11 @@ pub fn hooks_dir(root: &Path) -> Result<PathBuf, String> {
     let common = match fs::read_to_string(git.join("commondir")) {
         Ok(rel) => {
             let rel = Path::new(rel.trim());
-            if rel.is_absolute() { rel.to_path_buf() } else { git.join(rel) }
+            if rel.is_absolute() {
+                rel.to_path_buf()
+            } else {
+                git.join(rel)
+            }
         }
         Err(_) => git,
     };
@@ -72,7 +76,10 @@ pub fn uninstall(root: &Path) -> Result<Option<PathBuf>, String> {
             fs::remove_file(&path).map_err(|e| e.to_string())?;
             Ok(Some(path))
         }
-        Ok(_) => Err(format!("{} isn't Breadcrumb's hook; leaving it alone", path.display())),
+        Ok(_) => Err(format!(
+            "{} isn't Breadcrumb's hook; leaving it alone",
+            path.display()
+        )),
         Err(_) => Ok(None),
     }
 }
@@ -103,7 +110,9 @@ pub fn pushed_branches(stdin: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in stdin.lines() {
         let mut parts = line.split_whitespace();
-        let (Some(local_ref), Some(local_sha)) = (parts.next(), parts.next()) else { continue };
+        let (Some(local_ref), Some(local_sha)) = (parts.next(), parts.next()) else {
+            continue;
+        };
         if local_sha.chars().all(|c| c == '0') {
             continue;
         }
@@ -176,7 +185,10 @@ mod tests {
 
         assert!(install(t.path(), Path::new("/bin/bc"), false).is_err());
         assert!(uninstall(t.path()).is_err());
-        assert_eq!(fs::read_to_string(hooks.join("pre-push")).unwrap(), "#!/bin/sh\necho theirs\n");
+        assert_eq!(
+            fs::read_to_string(hooks.join("pre-push")).unwrap(),
+            "#!/bin/sh\necho theirs\n"
+        );
 
         install(t.path(), Path::new("/bin/bc"), true).unwrap();
         assert!(is_installed(t.path()));
@@ -198,13 +210,18 @@ mod tests {
         fs::create_dir_all(&wt).unwrap();
         fs::write(wt.join(".git"), format!("gitdir: {}\n", wt_git.display())).unwrap();
         let dir = hooks_dir(&wt).unwrap();
-        assert_eq!(fs::canonicalize(dir.parent().unwrap()).unwrap(), fs::canonicalize(&main_git).unwrap());
+        assert_eq!(
+            fs::canonicalize(dir.parent().unwrap()).unwrap(),
+            fs::canonicalize(&main_git).unwrap()
+        );
     }
 
     #[test]
     fn not_a_repo() {
         let t = TempDir::new("hook-norepo");
-        assert!(hooks_dir(t.path()).unwrap_err().contains("not a git repository"));
+        assert!(hooks_dir(t.path())
+            .unwrap_err()
+            .contains("not a git repository"));
     }
 
     #[test]

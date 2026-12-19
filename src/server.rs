@@ -71,7 +71,10 @@ impl Shared {
     fn focus_project(&self) -> Option<(Project, Option<String>)> {
         let f = self.focus.lock().unwrap().clone();
         let p = project::locate(f.path.as_ref()?).ok()?;
-        let rel = f.file.as_deref().and_then(|file| project::relative_file(&p.root, file));
+        let rel = f
+            .file
+            .as_deref()
+            .and_then(|file| project::relative_file(&p.root, file));
         Some((p, rel))
     }
 }
@@ -89,7 +92,11 @@ pub fn start(store: Store, port: u16) -> Result<Running, String> {
     let server = Server::http(("127.0.0.1", port)).map_err(|e| {
         format!("can't listen on 127.0.0.1:{port} ({e}). Is another `breadcrumb serve` running? Try --port.")
     })?;
-    let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(port);
+    let port = server
+        .server_addr()
+        .to_ip()
+        .map(|a| a.port())
+        .unwrap_or(port);
     let token = load_or_create_token(store.home())?;
     // Tell other tools where to find us.
     std::fs::write(store.home().join("port"), port.to_string()).map_err(|e| e.to_string())?;
@@ -134,7 +141,10 @@ pub fn run(store: Store, port: u16, open: bool) -> Result<(), String> {
 fn watch(shared: Arc<Shared>) {
     let mut last = 0u64;
     loop {
-        let branch = shared.focus_project().and_then(|(p, _)| p.branch).unwrap_or_default();
+        let branch = shared
+            .focus_project()
+            .and_then(|(p, _)| p.branch)
+            .unwrap_or_default();
         let now = shared.store.fingerprint() ^ fnv1a(branch.as_bytes());
         if now != last {
             last = now;
@@ -169,7 +179,10 @@ fn handle(shared: &Shared, mut req: Request) {
         }
         (Method::Get, "/api/events") => {
             // EventSource can't send headers, so the token rides in the query.
-            if !same(query_param(query, "token").as_deref().unwrap_or(""), &shared.token) {
+            if !same(
+                query_param(query, "token").as_deref().unwrap_or(""),
+                &shared.token,
+            ) {
                 let _ = req.respond(json_response(401, &json!({"error": "bad token"})));
                 return;
             }
@@ -178,7 +191,10 @@ fn handle(shared: &Shared, mut req: Request) {
         (_, p) if p.starts_with("/api/") => {
             let token = header(&req, "X-Breadcrumb-Token").unwrap_or_default();
             if !same(&token, &shared.token) {
-                let _ = req.respond(json_response(401, &json!({"error": "missing or wrong X-Breadcrumb-Token"})));
+                let _ = req.respond(json_response(
+                    401,
+                    &json!({"error": "missing or wrong X-Breadcrumb-Token"}),
+                ));
                 return;
             }
             let body = match read_body(&mut req) {
@@ -258,15 +274,21 @@ fn api(shared: &Shared, method: &Method, path: &str, query: &str, body: &str) ->
         (Method::Get, "/api/view") => {
             let root = query_param(query, "root").unwrap_or_default();
             let p = project_at(&root)?;
-            let rel = query_param(query, "file").and_then(|f| project::relative_file(&p.root, Path::new(&f)));
+            let rel = query_param(query, "file")
+                .and_then(|f| project::relative_file(&p.root, Path::new(&f)));
             view_json(store, &p, rel.as_deref())
         }
         (Method::Post, "/api/focus") => {
             let b: FocusBody = parse(body)?;
             let p = project_at(&b.path)?;
             let file = b.file.filter(|f| !f.is_empty()).map(PathBuf::from);
-            let rel = file.as_deref().and_then(|f| project::relative_file(&p.root, f));
-            *shared.focus.lock().unwrap() = Focus { path: Some(PathBuf::from(&b.path)), file };
+            let rel = file
+                .as_deref()
+                .and_then(|f| project::relative_file(&p.root, f));
+            *shared.focus.lock().unwrap() = Focus {
+                path: Some(PathBuf::from(&b.path)),
+                file,
+            };
             shared.broadcast("focus");
             view_json(store, &p, rel.as_deref())
         }
@@ -276,7 +298,13 @@ fn api(shared: &Shared, method: &Method, path: &str, query: &str, body: &str) ->
             let note = ops::add(
                 store,
                 &p.root,
-                NewNote { text: b.text, branch: b.branch, file: b.file, before_push: b.before_push, source: None },
+                NewNote {
+                    text: b.text,
+                    branch: b.branch,
+                    file: b.file,
+                    before_push: b.before_push,
+                    source: None,
+                },
             )
             .map_err(bad)?;
             shared.broadcast("update");
@@ -319,7 +347,13 @@ fn api(shared: &Shared, method: &Method, path: &str, query: &str, body: &str) ->
                 "delete" => ops::remove(store, root, id),
                 _ => return Err((404, format!("unknown action '{action}'"))),
             }
-            .map_err(|e| if e.contains("no note") { (404, e) } else { bad(e) })?;
+            .map_err(|e| {
+                if e.contains("no note") {
+                    (404, e)
+                } else {
+                    bad(e)
+                }
+            })?;
             shared.broadcast("update");
             Ok(json!(note))
         }
@@ -365,7 +399,11 @@ fn stream_events(shared: &Shared, req: Request) {
     let mut out = req.into_writer();
     let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n\
                 Connection: close\r\nX-Accel-Buffering: no\r\n\r\nretry: 2000\n\n";
-    if out.write_all(head.as_bytes()).and_then(|_| out.flush()).is_err() {
+    if out
+        .write_all(head.as_bytes())
+        .and_then(|_| out.flush())
+        .is_err()
+    {
         return;
     }
     loop {
@@ -375,17 +413,27 @@ fn stream_events(shared: &Shared, req: Request) {
             Err(RecvTimeoutError::Disconnected) => return,
         };
         // A failed write means the tab closed; dropping `rx` unregisters us.
-        if out.write_all(msg.as_bytes()).and_then(|_| out.flush()).is_err() {
+        if out
+            .write_all(msg.as_bytes())
+            .and_then(|_| out.flush())
+            .is_err()
+        {
             return;
         }
     }
 }
 
 fn host_allowed(req: &Request, port: u16) -> bool {
-    let Some(host) = header(req, "Host") else { return false };
-    [format!("127.0.0.1:{port}"), format!("localhost:{port}"), format!("[::1]:{port}")]
-        .iter()
-        .any(|ok| host.eq_ignore_ascii_case(ok))
+    let Some(host) = header(req, "Host") else {
+        return false;
+    };
+    [
+        format!("127.0.0.1:{port}"),
+        format!("localhost:{port}"),
+        format!("[::1]:{port}"),
+    ]
+    .iter()
+    .any(|ok| host.eq_ignore_ascii_case(ok))
 }
 
 fn header(req: &Request, name: &str) -> Option<String> {
@@ -446,7 +494,11 @@ fn hex(b: u8) -> Option<u8> {
 /// Compares secrets in constant time, so the token can't be guessed byte by
 /// byte from response timings.
 fn same(a: &str, b: &str) -> bool {
-    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
 }
 
 fn load_or_create_token(home: &Path) -> Result<String, String> {
@@ -462,7 +514,12 @@ fn load_or_create_token(home: &Path) -> Result<String, String> {
     let mut token = String::new();
     for _ in 0..4 {
         let mut h = RandomState::new().build_hasher();
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
+        h.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+        );
         token.push_str(&format!("{:016x}", h.finish()));
     }
     std::fs::write(&path, &token).map_err(|e| e.to_string())?;
@@ -483,7 +540,9 @@ fn open_browser(url: &str) {
     let result = if cfg!(target_os = "macos") {
         std::process::Command::new("open").arg(url).spawn()
     } else if cfg!(windows) {
-        std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn()
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", url])
+            .spawn()
     } else {
         std::process::Command::new("xdg-open").arg(url).spawn()
     };
@@ -523,7 +582,10 @@ mod tests {
 
     #[test]
     fn query_and_percent_decoding() {
-        assert_eq!(query_param("root=%2Fa%20b&x=1", "root").as_deref(), Some("/a b"));
+        assert_eq!(
+            query_param("root=%2Fa%20b&x=1", "root").as_deref(),
+            Some("/a b")
+        );
         assert_eq!(query_param("root=a+b", "root").as_deref(), Some("a b"));
         assert_eq!(query_param("root=%zz", "root").as_deref(), Some("%zz"));
         assert_eq!(query_param("root=%", "root").as_deref(), Some("%"));

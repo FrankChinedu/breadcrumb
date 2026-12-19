@@ -40,7 +40,7 @@ Needs **Rust** (stable, [rustup.rs](https://rustup.rs)) and **git**. Node 18+ is
 only needed for the editor extension.
 
 ```bash
-git clone <this repo> breadcrumb && cd breadcrumb
+git clone https://github.com/FrankChinedu/breadcrumb.git && cd breadcrumb
 ./scripts/demo.sh
 ```
 

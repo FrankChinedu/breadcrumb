@@ -226,6 +226,11 @@ fn check_push(store: &Store, p: &Project, style: &Style) -> Result<ExitCode, Str
         let _ = io::stdin().read_to_string(&mut input);
     }
     let branches = hook::pushed_branches(&input);
+    if branches.is_empty() && !input.trim().is_empty() {
+        // Git told us what's being pushed and it's no branch (only tags or
+        // deletions): nothing here can be blocked by a note about code.
+        return Ok(ExitCode::SUCCESS);
+    }
     let blockers = hook::blockers(store, &p.root, &branches, p.branch.as_deref())?;
     if blockers.is_empty() {
         return Ok(ExitCode::SUCCESS);

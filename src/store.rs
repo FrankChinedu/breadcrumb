@@ -221,7 +221,13 @@ fn acquire(path: &Path) -> io::Result<Lock> {
     loop {
         match OpenOptions::new().write(true).create_new(true).open(&lock) {
             Ok(_) => return Ok(Lock(lock)),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            // On Windows a lock file that another process is in the middle of
+            // deleting reports "access denied" rather than "already exists";
+            // both mean "busy, try again".
+            Err(e)
+                if e.kind() == io::ErrorKind::AlreadyExists
+                    || (cfg!(windows) && e.kind() == io::ErrorKind::PermissionDenied) =>
+            {
                 let stale = fs::metadata(&lock)
                     .and_then(|m| m.modified())
                     .map(|t| t.elapsed().unwrap_or_default() > LOCK_STALE)

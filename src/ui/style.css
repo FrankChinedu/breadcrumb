@@ -145,7 +145,7 @@ h1 { margin: 0; font-size: 24px; }
 }
 .firing h2 { margin: 0 0 6px; font-size: 15px; }
 .firing ul { margin: 0; padding-left: 20px; }
-@keyframes pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pop { from { transform: scale(.97); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .firing { animation: none; } }
 
 .add { margin: 20px 0 8px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }

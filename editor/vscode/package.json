@@ -1,0 +1,55 @@
+{
+  "name": "breadcrumb",
+  "displayName": "Breadcrumb",
+  "description": "Notes for your future self that pop up when you open the project, the branch or the file they're about.",
+  "version": "0.1.0",
+  "publisher": "breadcrumb",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "breadcrumb.add", "title": "Breadcrumb: Add note" },
+      { "command": "breadcrumb.addForFile", "title": "Breadcrumb: Add note that pops up on this file" },
+      { "command": "breadcrumb.list", "title": "Breadcrumb: Show notes" },
+      { "command": "breadcrumb.openBoard", "title": "Breadcrumb: Open board" },
+      { "command": "breadcrumb.startServer", "title": "Breadcrumb: Start server in a terminal" }
+    ],
+    "keybindings": [
+      { "command": "breadcrumb.add", "key": "ctrl+alt+b", "mac": "cmd+alt+b" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "breadcrumb.addForFile", "group": "z_breadcrumb" }
+      ]
+    },
+    "configuration": {
+      "title": "Breadcrumb",
+      "properties": {
+        "breadcrumb.popUps": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a pop-up when you open a file that has notes tied to it."
+        },
+        "breadcrumb.command": {
+          "type": "string",
+          "default": "breadcrumb",
+          "description": "Command used by 'Start server in a terminal'."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "package": "vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.4.0"
+  }
+}

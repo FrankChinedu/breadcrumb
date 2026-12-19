@@ -1,0 +1,19 @@
+[package]
+name = "breadcrumb"
+version = "0.1.0"
+edition = "2021"
+description = "Notes for your future self that show up at the moment they matter: when you open a project, switch branch, open a file, or try to push."
+license = "MIT"
+
+[[bin]]
+name = "breadcrumb"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny_http = "0.12"
+
+[profile.release]
+strip = true

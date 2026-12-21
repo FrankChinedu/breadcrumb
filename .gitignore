@@ -3,3 +3,4 @@ editor/vscode/node_modules
 editor/vscode/out
 *.vsix
 .DS_Store
+media/

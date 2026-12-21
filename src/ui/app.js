@@ -155,7 +155,7 @@ function render(view) {
   if (!view) return;
 
   $("name").textContent = view.name;
-  $("root").textContent = view.root;
+  $("root").textContent = view.display_root || view.root;
   setChip($("branch"), view.branch && "⎇ " + view.branch);
   setChip($("file"), view.file);
 

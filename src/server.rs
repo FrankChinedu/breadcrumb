@@ -366,7 +366,25 @@ fn view_json(store: &Store, p: &Project, rel: Option<&str>) -> ApiResult {
     let mut value = json!(v);
     value["hook_installed"] = json!(hook::is_installed(&p.root));
     value["is_git"] = json!(project::git_dir(&p.root.join(".git")).is_some());
+    value["display_root"] = json!(tilde(&p.root));
     Ok(value)
+}
+
+/// The path with the home folder shown as `~`, for display only.
+fn tilde(path: &Path) -> String {
+    let full = path.to_string_lossy().into_owned();
+    match crate::store::user_home().and_then(|h| fs_canonical(&h)) {
+        Some(home) => match path.strip_prefix(&home) {
+            Ok(rest) if rest.as_os_str().is_empty() => "~".into(),
+            Ok(rest) => format!("~{}{}", std::path::MAIN_SEPARATOR, rest.display()),
+            Err(_) => full,
+        },
+        None => full,
+    }
+}
+
+fn fs_canonical(p: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(p).ok()
 }
 
 /// Everything the board needs in one call.

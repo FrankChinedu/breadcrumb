@@ -8,6 +8,8 @@ open the project, switch to the branch, open the file, or try to `git push`.
 > core store, CLI, live web board, MCP server for AI agents, and a git push
 > gate. Plus a VS Code extension that tells the rest where you are.
 
+**▶ [Watch the 2-minute demo video](https://drive.google.com/file/d/1Qmqr2zHy2CCP0PMe86gY2vcTRvn2g2gz/view?usp=sharing)**
+
 ![The Breadcrumb board](docs/board.png)
 
 ## The problem
